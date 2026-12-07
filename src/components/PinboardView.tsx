@@ -13,6 +13,7 @@ import {
   Move,
   Folder as FolderIcon,
   LayoutGrid,
+  Trash2,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -33,6 +34,7 @@ interface PinboardViewProps {
   onTogglePin: (id: string) => void;
   onToggleStar: (id: string) => void;
   onOpenNote: (item: ArchiveItem) => void;
+  onDeleteItem: (id: string) => void;
   onAutoArrange: () => void;
 }
 
@@ -109,11 +111,13 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
   onTogglePin,
   onToggleStar,
   onOpenNote,
+  onDeleteItem,
   onAutoArrange,
 }) => {
   const isDark = settings.themeMode === 'dark';
   const boardRef = useRef<HTMLDivElement>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [dragging, setDragging] = useState<{
     id: string;
     startX: number;
@@ -459,6 +463,32 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
                     >
                       <Maximize2 className="w-3.5 h-3.5 opacity-70" />
                     </button>
+                    {confirmDeleteId === item.id ? (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteItem(item.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        onMouseLeave={() => setConfirmDeleteId(null)}
+                        className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-semibold hover:bg-red-500 whitespace-nowrap"
+                        title="Click again to permanently delete"
+                      >
+                        Delete?
+                      </button>
+                    ) : (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDeleteId(item.id);
+                        }}
+                        className="p-1 rounded hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400"
+                        title={`Delete ${item.type === 'link' ? 'link' : 'note'}`}
+                        aria-label={`Delete ${item.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -567,9 +597,11 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
                       Scanning OCR...
                     </span>
                   )}
-                  {[...item.tags, ...item.autoTags].slice(0, 4).map((tag) => (
-                    <span key={tag}>#{tag}</span>
-                  ))}
+                  {Array.from(new Set([...item.tags, ...item.autoTags]))
+                    .slice(0, 4)
+                    .map((tag) => (
+                      <span key={tag}>#{tag}</span>
+                    ))}
                 </div>
               </article>
             );
@@ -660,6 +692,32 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
                           >
                             <Maximize2 className="w-3.5 h-3.5 opacity-60" />
                           </button>
+                          {confirmDeleteId === item.id ? (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteItem(item.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              onMouseLeave={() => setConfirmDeleteId(null)}
+                              className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-semibold hover:bg-red-500 whitespace-nowrap"
+                              title="Click again to permanently delete"
+                            >
+                              Delete?
+                            </button>
+                          ) : (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteId(item.id);
+                              }}
+                              className="p-1 rounded hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400"
+                              title={`Delete ${item.type === 'link' ? 'link' : 'note'}`}
+                              aria-label={`Delete ${item.title}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
+                            </button>
+                          )}
                         </div>
                       </div>
                       <h3 className="font-semibold text-sm line-clamp-1">

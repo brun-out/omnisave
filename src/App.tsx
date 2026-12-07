@@ -384,6 +384,9 @@ export function App() {
       ...prev,
       items: prev.items.filter((i) => i.id !== id),
     }));
+    if (activeNoteId === id) {
+      setActiveNoteId(null);
+    }
   };
 
   const handleCreateFolder = (name: string, color: string) => {
@@ -398,6 +401,55 @@ export function App() {
       ...prev,
       folders: [...prev.folders, newFolder],
     }));
+  };
+
+  const handleDeleteFolder = (folderId: string, deleteItems: boolean) => {
+    setWorkspace((prev) => {
+      const remainingFolders = prev.folders.filter((f) => f.id !== folderId);
+      let nextFolders = remainingFolders;
+      let nextItems = prev.items;
+
+      if (deleteItems) {
+        nextItems = prev.items.filter((it) => it.folderId !== folderId);
+      } else {
+        const hasItemsToMove = prev.items.some((it) => it.folderId === folderId);
+        let fallbackFolder =
+          remainingFolders.find((f) => f.id === 'folder-archive') ||
+          remainingFolders[0];
+
+        if (hasItemsToMove && !fallbackFolder) {
+          fallbackFolder = {
+            id: `folder-inbox-${Date.now()}`,
+            name: 'Quick Inbox',
+            color: '#52525b',
+            description: 'Uncategorized captures waiting for review',
+            autoKeywords: [],
+            createdAt: Date.now(),
+          };
+          nextFolders = [fallbackFolder];
+        }
+
+        if (fallbackFolder) {
+          const targetId = fallbackFolder.id;
+          nextItems = prev.items.map((it) =>
+            it.folderId === folderId ? { ...it, folderId: targetId } : it
+          );
+        }
+      }
+
+      return {
+        ...prev,
+        folders: nextFolders,
+        items: nextItems,
+        mergeLinks: prev.mergeLinks.filter(
+          (m) => m.sourceFolderId !== folderId && m.targetFolderId !== folderId
+        ),
+      };
+    });
+
+    if (selectedFolderId === folderId) {
+      setSelectedFolderId('all');
+    }
   };
 
   const handleCreateThreadLink = (
@@ -489,6 +541,7 @@ export function App() {
             selectedFolderId={selectedFolderId}
             onSelectFolder={setSelectedFolderId}
             onCreateFolder={handleCreateFolder}
+            onDeleteFolder={handleDeleteFolder}
             onOpenMergeModal={() => setMergeModalOpen(true)}
             mergeLinks={workspace.mergeLinks}
             itemCountsByFolder={itemCountsByFolder}
@@ -504,6 +557,7 @@ export function App() {
             onTogglePin={handleTogglePin}
             onToggleStar={handleToggleStar}
             onOpenNote={(item) => setActiveNoteId(item.id)}
+            onDeleteItem={handleDeleteItem}
             onAutoArrange={handleAutoArrange}
           />
         </>

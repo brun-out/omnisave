@@ -113,10 +113,14 @@ export const AddEntryModal: React.FC<AddEntryModalProps> = ({
       attachment?.name ||
       'Untitled Archive Entry';
 
-    const tags = tagsInput
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const tags = Array.from(
+      new Set(
+        tagsInput
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      )
+    );
 
     onCreate({
       type,

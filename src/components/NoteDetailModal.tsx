@@ -136,10 +136,14 @@ export const NoteDetailModal: React.FC<NoteDetailModalProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedTags = tagsText
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const parsedTags = Array.from(
+      new Set(
+        tagsText
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      )
+    );
 
     onSaveEdit(item.id, {
       title: title.trim() || 'Untitled Note',
@@ -430,18 +434,20 @@ export const NoteDetailModal: React.FC<NoteDetailModalProps> = ({
 
               {/* Unboxed Metadata Tags */}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2 text-xs font-mono opacity-75">
-                {item.tags.map((t) => (
-                  <span key={t}>#{t}</span>
+                {Array.from(new Set(item.tags)).map((t) => (
+                  <span key={`tag-${t}`}>#{t}</span>
                 ))}
-                {item.autoTags.map((t) => (
-                  <span
-                    key={`auto-${t}`}
-                    className="opacity-80"
-                    title="Auto-generated via background OCR/content scanner"
-                  >
-                    ✦ #{t}
-                  </span>
-                ))}
+                {Array.from(new Set(item.autoTags))
+                  .filter((t) => !item.tags.includes(t))
+                  .map((t) => (
+                    <span
+                      key={`auto-${t}`}
+                      className="opacity-80"
+                      title="Auto-generated via background OCR/content scanner"
+                    >
+                      ✦ #{t}
+                    </span>
+                  ))}
               </div>
             </>
           )}
@@ -649,7 +655,7 @@ export const NoteDetailModal: React.FC<NoteDetailModalProps> = ({
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2 font-mono text-xs">
                   {item.autoTags.length > 0 ? (
-                    item.autoTags.map((t) => (
+                    Array.from(new Set(item.autoTags)).map((t) => (
                       <span
                         key={t}
                         className="text-amber-700 dark:text-amber-300 font-medium"
