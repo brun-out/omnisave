@@ -9,6 +9,9 @@ import {
   Star,
   X,
   LayoutGrid,
+  FolderPlus,
+  Image as ImageIcon,
+  Check,
 } from 'lucide-react';
 import { FloppyLogo } from './FloppyLogo';
 import { ACCENT_PRESETS } from '../data/seedData';
@@ -25,6 +28,7 @@ interface HeaderBarProps {
   activeView: 'pinboard' | 'settings';
   onViewChange: (v: 'pinboard' | 'settings') => void;
   onOpenAdd: () => void;
+  onCreateFolder: (name: string, color: string) => void;
   settings: AppSettings;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   counts: {
@@ -46,6 +50,8 @@ const FILTER_CHIPS: { id: FilterType; label: string }[] = [
   { id: 'starred', label: 'Starred' },
 ];
 
+const FOLDER_COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2'];
+
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   searchQuery,
   onSearchChange,
@@ -55,16 +61,45 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   activeView,
   onViewChange,
   onOpenAdd,
+  onCreateFolder,
   settings,
   onUpdateSettings,
   counts,
 }) => {
   const [themeOpen, setThemeOpen] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [folderName, setFolderName] = useState('');
+  const [folderColor, setFolderColor] = useState(FOLDER_COLORS[0]);
   const isDark = settings.themeMode === 'dark';
+
+  const handleCreateFolderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!folderName.trim()) return;
+    onCreateFolder(folderName.trim(), folderColor);
+    setFolderName('');
+    setNewFolderOpen(false);
+  };
+
+  const handleUploadBackgroundImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (dataUrl) {
+        onUpdateSettings({
+          boardStyle: 'custom',
+          customBoardImage: dataUrl,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
+      className={`sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
         isDark
           ? 'bg-zinc-950/90 border-zinc-800 text-zinc-100'
           : 'bg-white/90 border-stone-200 text-zinc-900'
@@ -124,18 +159,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           )}
         </div>
 
-        {/* Right Controls */}
+        {/* Right Action Controls: Theme/Background, Settings, New Folder (+), + Add Entry */}
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          {/* Dynamic Theme Switcher Popover */}
+          {/* Dynamic Theme & Pinboard Background Popover */}
           <div className="relative">
             <button
-              onClick={() => setThemeOpen((v) => !v)}
+              onClick={() => {
+                setThemeOpen((v) => !v);
+                setNewFolderOpen(false);
+              }}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium border transition whitespace-nowrap shrink-0 ${
                 isDark
                   ? 'bg-zinc-900 border-zinc-700 hover:bg-zinc-800'
                   : 'bg-white border-stone-200 hover:bg-stone-50'
               }`}
-              title="Theme & Accent Palette"
+              title="Theme, Pinboard Background & Accent"
             >
               {isDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
               <span className="hidden md:inline">Theme</span>
@@ -152,69 +190,171 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   onClick={() => setThemeOpen(false)}
                 />
                 <div
-                  className={`absolute right-0 mt-2 w-64 rounded-2xl border p-3.5 shadow-xl z-50 ${
+                  className={`absolute right-0 mt-2 w-72 rounded-2xl border p-4 shadow-xl z-50 space-y-3.5 ${
                     isDark
                       ? 'bg-zinc-900 border-zinc-700 text-zinc-100'
                       : 'bg-white border-stone-200 text-zinc-900'
                   }`}
                 >
-                  <p className="text-xs font-semibold opacity-65 mb-2">
-                    Appearance Mode
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 mb-3">
-                    <button
-                      onClick={() => onUpdateSettings({ themeMode: 'daylight' })}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium border ${
-                        settings.themeMode === 'daylight'
-                          ? 'border-zinc-900 bg-amber-50 text-zinc-900'
-                          : 'border-transparent bg-black/5 dark:bg-white/5'
-                      }`}
-                    >
-                      <Sun className="w-3.5 h-3.5" /> Daylight
-                    </button>
-                    <button
-                      onClick={() => onUpdateSettings({ themeMode: 'dark' })}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium border ${
-                        settings.themeMode === 'dark'
-                          ? 'border-white bg-zinc-800 text-white'
-                          : 'border-transparent bg-black/5 dark:bg-white/5'
-                      }`}
-                    >
-                      <Moon className="w-3.5 h-3.5" /> Dark
-                    </button>
+                  <div>
+                    <p className="text-xs font-semibold opacity-65 mb-2">
+                      Appearance Mode
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        onClick={() => onUpdateSettings({ themeMode: 'daylight' })}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium border ${
+                          settings.themeMode === 'daylight'
+                            ? 'border-zinc-900 bg-amber-50 text-zinc-900'
+                            : 'border-transparent bg-black/5 dark:bg-white/5'
+                        }`}
+                      >
+                        <Sun className="w-3.5 h-3.5" /> Daylight
+                      </button>
+                      <button
+                        onClick={() => onUpdateSettings({ themeMode: 'dark' })}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium border ${
+                          settings.themeMode === 'dark'
+                            ? 'border-white bg-zinc-800 text-white'
+                            : 'border-transparent bg-black/5 dark:bg-white/5'
+                        }`}
+                      >
+                        <Moon className="w-3.5 h-3.5" /> Dark
+                      </button>
+                    </div>
                   </div>
 
-                  <p className="text-xs font-semibold opacity-65 mb-2 flex items-center gap-1.5">
-                    <Palette className="w-3.5 h-3.5" /> Accent Palette
-                  </p>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {ACCENT_PRESETS.map((p) => (
+                  {/* Pinboard Background Surface (Cork, Grid, Transparent, + Custom Image) */}
+                  <div>
+                    <p className="text-xs font-semibold opacity-65 mb-2 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" /> Pinboard Background
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
-                        key={p.id}
-                        onClick={() => onUpdateSettings({ accentColor: p.hex })}
-                        title={p.name}
-                        className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                          settings.accentColor.toLowerCase() === p.hex.toLowerCase()
-                            ? 'border-zinc-900 dark:border-white scale-110'
-                            : 'border-transparent'
+                        type="button"
+                        onClick={() => onUpdateSettings({ boardStyle: 'cork' })}
+                        className={`rounded-xl py-2 px-2.5 text-xs font-medium border text-left transition ${
+                          settings.boardStyle === 'cork'
+                            ? 'border-amber-600 bg-amber-500/15 font-semibold'
+                            : 'border-current/15 hover:bg-black/5 dark:hover:bg-white/5'
                         }`}
-                        style={{ backgroundColor: p.hex }}
-                      />
-                    ))}
-                    <label
-                      className="w-6 h-6 rounded-full border border-dashed border-current/40 flex items-center justify-center cursor-pointer text-xs font-bold"
-                      title="Custom Hex Color"
-                    >
-                      +
-                      <input
-                        type="color"
-                        value={settings.accentColor}
-                        onChange={(e) =>
-                          onUpdateSettings({ accentColor: e.target.value })
-                        }
-                        className="sr-only"
-                      />
-                    </label>
+                      >
+                        {isDark ? 'Pegboard' : 'Corkboard'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSettings({ boardStyle: 'grid' })}
+                        className={`rounded-xl py-2 px-2.5 text-xs font-medium border text-left transition ${
+                          settings.boardStyle === 'grid'
+                            ? 'border-blue-600 bg-blue-500/15 font-semibold'
+                            : 'border-current/15 hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        Studio Grid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSettings({ boardStyle: 'transparent' })}
+                        className={`rounded-xl py-2 px-2.5 text-xs font-medium border text-left transition ${
+                          settings.boardStyle === 'transparent'
+                            ? 'border-emerald-600 bg-emerald-500/15 font-semibold'
+                            : 'border-current/15 hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        Transparent
+                      </button>
+                      <label
+                        className={`flex items-center gap-1.5 rounded-xl py-2 px-2.5 text-xs font-medium border cursor-pointer transition ${
+                          settings.boardStyle === 'custom'
+                            ? 'border-violet-600 bg-violet-500/15 font-semibold'
+                            : 'border-dashed border-current/35 hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                        title="Upload custom pinboard background image"
+                      >
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          {settings.customBoardImage ? 'Image' : 'Upload'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleUploadBackgroundImage}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+
+                    {settings.customBoardImage && (
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-current/15 p-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSettings({ boardStyle: 'custom' })}
+                          className="flex items-center gap-2 min-w-0 text-left"
+                        >
+                          <img
+                            src={settings.customBoardImage}
+                            alt="Custom pinboard background"
+                            className="w-9 h-6 rounded object-cover shrink-0"
+                          />
+                          <span className="text-[11px] font-medium truncate">
+                            {settings.boardStyle === 'custom'
+                              ? 'Wallpaper active'
+                              : 'Apply wallpaper'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateSettings({
+                              customBoardImage: undefined,
+                              boardStyle:
+                                settings.boardStyle === 'custom'
+                                  ? 'cork'
+                                  : settings.boardStyle,
+                            })
+                          }
+                          className="p-1 rounded hover:text-red-500 opacity-70 hover:opacity-100"
+                          title="Clear custom image"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold opacity-65 mb-2 flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5" /> Accent Palette
+                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {ACCENT_PRESETS.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => onUpdateSettings({ accentColor: p.hex })}
+                          title={p.name}
+                          className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
+                            settings.accentColor.toLowerCase() === p.hex.toLowerCase()
+                              ? 'border-zinc-900 dark:border-white scale-110'
+                              : 'border-transparent'
+                          }`}
+                          style={{ backgroundColor: p.hex }}
+                        />
+                      ))}
+                      <label
+                        className="w-6 h-6 rounded-full border border-dashed border-current/40 flex items-center justify-center cursor-pointer text-xs font-bold"
+                        title="Custom Hex Color"
+                      >
+                        +
+                        <input
+                          type="color"
+                          value={settings.accentColor}
+                          onChange={(e) =>
+                            onUpdateSettings({ accentColor: e.target.value })
+                          }
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               </>
@@ -250,6 +390,82 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               </>
             )}
           </button>
+
+          {/* Creation Actions Grouped Together: New Folder (+) & + Add Entry */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setNewFolderOpen((v) => !v);
+                setThemeOpen(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium border transition whitespace-nowrap shrink-0 ${
+                isDark
+                  ? 'bg-zinc-900 border-zinc-700 hover:bg-zinc-800'
+                  : 'bg-white border-stone-200 hover:bg-stone-50'
+              }`}
+              title="Create New Folder"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">New Folder</span>
+              <Plus className="w-3 h-3 opacity-70" />
+            </button>
+
+            {newFolderOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setNewFolderOpen(false)}
+                />
+                <form
+                  onSubmit={handleCreateFolderSubmit}
+                  className={`absolute right-0 mt-2 w-64 rounded-2xl border p-3.5 shadow-xl z-50 space-y-3 ${
+                    isDark
+                      ? 'bg-zinc-900 border-zinc-700 text-zinc-100'
+                      : 'bg-white border-stone-200 text-zinc-900'
+                  }`}
+                >
+                  <p className="text-xs font-semibold">Create New Folder</p>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={folderName}
+                    onChange={(e) => setFolderName(e.target.value)}
+                    placeholder="e.g., Reading List, বাংলা..."
+                    className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${
+                      isDark
+                        ? 'bg-zinc-800 border-zinc-700 text-white'
+                        : 'bg-white border-stone-300 text-zinc-900'
+                    }`}
+                  />
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      {FOLDER_COLORS.map((c) => (
+                        <button
+                          type="button"
+                          key={c}
+                          onClick={() => setFolderColor(c)}
+                          className={`w-5 h-5 rounded-full border-2 ${
+                            folderColor === c
+                              ? 'border-zinc-900 dark:border-white scale-110'
+                              : 'border-transparent'
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
+                      style={{ backgroundColor: settings.accentColor }}
+                    >
+                      <Check className="w-3.5 h-3.5" /> Create
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
 
           {/* + Add Entry CTA */}
           <button

@@ -16,12 +16,13 @@ import {
 } from './types/omnisave';
 import {
   clearWorkspaceStorage,
+  loadSavedBoardBackground,
   loadWorkspace,
   saveWorkspace,
 } from './utils/storage';
 import { runBackgroundScan, suggestFolderId } from './utils/scanner';
 import { HeaderBar, FilterType } from './components/HeaderBar';
-import { FolderSlider } from './components/FolderSlider';
+import { FolderDrawer } from './components/FolderDrawer';
 import { PinboardView } from './components/PinboardView';
 import { NoteDetailModal } from './components/NoteDetailModal';
 import { AddEntryModal } from './components/AddEntryModal';
@@ -29,11 +30,20 @@ import { MergeProjectsModal } from './components/MergeProjectsModal';
 import { SettingsView } from './components/SettingsView';
 
 export function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceData>({
-    items: INITIAL_ITEMS,
-    folders: INITIAL_FOLDERS,
-    mergeLinks: INITIAL_MERGE_LINKS,
-    settings: DEFAULT_SETTINGS,
+  const [workspace, setWorkspace] = useState<WorkspaceData>(() => {
+    const bgOverride = loadSavedBoardBackground();
+    return {
+      items: INITIAL_ITEMS,
+      folders: INITIAL_FOLDERS,
+      mergeLinks: INITIAL_MERGE_LINKS,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...(bgOverride?.boardStyle ? { boardStyle: bgOverride.boardStyle } : {}),
+        ...(bgOverride?.customBoardImage !== undefined
+          ? { customBoardImage: bgOverride.customBoardImage }
+          : {}),
+      },
+    };
   });
   const [hydrated, setHydrated] = useState(false);
 
@@ -42,6 +52,7 @@ export function App() {
   const [selectedFolderId, setSelectedFolderId] = useState<string | 'all'>('all');
   const [activeView, setActiveView] = useState<'pinboard' | 'settings'>('pinboard');
 
+  const [folderDrawerOpen, setFolderDrawerOpen] = useState(false);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
@@ -84,7 +95,7 @@ export function App() {
     root.style.setProperty('--accent-color', workspace.settings.accentColor);
   }, [workspace.settings.themeMode, workspace.settings.accentColor]);
 
-  // Global keyboard shortcuts: / or Cmd/Ctrl+K (search), N (new entry), Esc (close modal)
+  // Global keyboard shortcuts: / or Cmd/Ctrl+K (search), N (new entry), Esc (close modal/drawer)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -99,6 +110,7 @@ export function App() {
         if (activeNoteId) setActiveNoteId(null);
         else if (addModalOpen) setAddModalOpen(false);
         else if (mergeModalOpen) setMergeModalOpen(false);
+        else if (folderDrawerOpen) setFolderDrawerOpen(false);
         return;
       }
 
@@ -126,7 +138,7 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeNoteId, addModalOpen, mergeModalOpen]);
+  }, [activeNoteId, addModalOpen, mergeModalOpen, folderDrawerOpen]);
 
   const updateSettings = (patch: Partial<AppSettings>) => {
     setWorkspace((prev) => ({
@@ -168,6 +180,24 @@ export function App() {
       return haystack.includes(q);
     });
   }, [workspace.items, selectedFolderId, activeFilter, searchQuery]);
+
+  // Frequency-sorted existing workspace tags for AddEntryModal suggestions
+  const existingTags = useMemo(() => {
+    const countsMap = new Map<string, number>();
+    const displayMap = new Map<string, string>();
+    for (const item of workspace.items) {
+      for (const raw of [...item.tags, ...item.autoTags]) {
+        const clean = raw.trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        countsMap.set(key, (countsMap.get(key) || 0) + 1);
+        if (!displayMap.has(key)) displayMap.set(key, clean);
+      }
+    }
+    return Array.from(countsMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([key]) => displayMap.get(key) || key);
+  }, [workspace.items]);
 
   const itemCountsByFolder = useMemo(() => {
     const map: Record<string, number> = {};
@@ -513,11 +543,19 @@ export function App() {
 
   const activeNote = workspace.items.find((i) => i.id === activeNoteId) || null;
   const isDark = workspace.settings.themeMode === 'dark';
+  const isTransparentPinboard =
+    activeView === 'pinboard' && workspace.settings.boardStyle === 'transparent';
 
   return (
     <div
       className={`min-h-screen flex flex-col font-sans ${
-        isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-stone-100 text-zinc-900'
+        isTransparentPinboard
+          ? isDark
+            ? 'bg-transparent text-zinc-100'
+            : 'bg-transparent text-zinc-900'
+          : isDark
+          ? 'bg-zinc-950 text-zinc-100'
+          : 'bg-stone-100 text-zinc-900'
       }`}
     >
       <HeaderBar
@@ -529,6 +567,7 @@ export function App() {
         activeView={activeView}
         onViewChange={setActiveView}
         onOpenAdd={() => setAddModalOpen(true)}
+        onCreateFolder={handleCreateFolder}
         settings={workspace.settings}
         onUpdateSettings={updateSettings}
         counts={counts}
@@ -536,7 +575,9 @@ export function App() {
 
       {activeView === 'pinboard' ? (
         <>
-          <FolderSlider
+          <FolderDrawer
+            open={folderDrawerOpen}
+            onClose={() => setFolderDrawerOpen(false)}
             folders={workspace.folders}
             selectedFolderId={selectedFolderId}
             onSelectFolder={setSelectedFolderId}
@@ -545,12 +586,15 @@ export function App() {
             onOpenMergeModal={() => setMergeModalOpen(true)}
             mergeLinks={workspace.mergeLinks}
             itemCountsByFolder={itemCountsByFolder}
+            totalItemsCount={workspace.items.length}
             accentColor={workspace.settings.accentColor}
             isDark={isDark}
           />
           <PinboardView
             items={filteredItems}
             folders={workspace.folders}
+            selectedFolderId={selectedFolderId}
+            onOpenFolderDrawer={() => setFolderDrawerOpen(true)}
             mergeLinks={workspace.mergeLinks}
             settings={workspace.settings}
             onMoveItem={handleMoveItem}
@@ -588,6 +632,7 @@ export function App() {
       {addModalOpen && (
         <AddEntryModal
           folders={workspace.folders}
+          existingTags={existingTags}
           defaultFolderId={
             selectedFolderId === 'all'
               ? workspace.folders[0]?.id || ''

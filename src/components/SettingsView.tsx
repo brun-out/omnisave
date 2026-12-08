@@ -13,6 +13,8 @@ import {
   Upload,
   AlertCircle,
   Keyboard,
+  Image as ImageIcon,
+  X,
 } from 'lucide-react';
 import { ACCENT_PRESETS } from '../data/seedData';
 import { AppSettings, WorkspaceData } from '../types/omnisave';
@@ -241,30 +243,108 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold mb-2">
-                Daylight Pinboard Texture
+                Pinboard Background Surface
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => onUpdateSettings({ boardStyle: 'cork' })}
-                  className={`rounded-xl py-2.5 text-xs font-medium border ${
+                  className={`rounded-xl py-2.5 px-3 text-xs font-medium border text-left transition ${
                     settings.boardStyle === 'cork'
-                      ? 'border-amber-600 bg-amber-500/15'
-                      : 'border-current/15'
+                      ? 'border-amber-600 bg-amber-500/15 font-semibold'
+                      : 'border-current/15 hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >
-                  Warm Corkboard
+                  {isDark ? 'Dark Pegboard' : 'Warm Corkboard'}
                 </button>
                 <button
                   onClick={() => onUpdateSettings({ boardStyle: 'grid' })}
-                  className={`rounded-xl py-2.5 text-xs font-medium border ${
+                  className={`rounded-xl py-2.5 px-3 text-xs font-medium border text-left transition ${
                     settings.boardStyle === 'grid'
-                      ? 'border-blue-600 bg-blue-500/15'
-                      : 'border-current/15'
+                      ? 'border-blue-600 bg-blue-500/15 font-semibold'
+                      : 'border-current/15 hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >
                   Studio Grid
                 </button>
+                <button
+                  onClick={() => onUpdateSettings({ boardStyle: 'transparent' })}
+                  className={`rounded-xl py-2.5 px-3 text-xs font-medium border text-left transition ${
+                    settings.boardStyle === 'transparent'
+                      ? 'border-emerald-600 bg-emerald-500/15 font-semibold'
+                      : 'border-current/15 hover:bg-black/5 dark:hover:bg-white/5'
+                  }`}
+                >
+                  Transparent
+                </button>
+                <label
+                  className={`flex items-center justify-between gap-2 rounded-xl py-2.5 px-3 text-xs font-medium border cursor-pointer transition ${
+                    settings.boardStyle === 'custom'
+                      ? 'border-violet-600 bg-violet-500/15 font-semibold'
+                      : 'border-dashed border-current/30 hover:bg-black/5 dark:hover:bg-white/5'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{settings.customBoardImage ? 'Change Image' : '+ Upload Image'}</span>
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const dataUrl = String(reader.result || '');
+                        if (dataUrl) {
+                          onUpdateSettings({
+                            boardStyle: 'custom',
+                            customBoardImage: dataUrl,
+                          });
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
               </div>
+
+              {settings.customBoardImage && (
+                <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-current/15 p-2">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSettings({ boardStyle: 'custom' })}
+                    className="flex items-center gap-2.5 min-w-0 text-left"
+                  >
+                    <img
+                      src={settings.customBoardImage}
+                      alt="Custom pinboard wallpaper"
+                      className="w-12 h-8 rounded-lg object-cover border border-black/10 shrink-0"
+                    />
+                    <span className="text-xs font-medium truncate">
+                      {settings.boardStyle === 'custom'
+                        ? 'Custom Wallpaper Active'
+                        : 'Click to apply saved wallpaper'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSettings({
+                        customBoardImage: undefined,
+                        boardStyle: settings.boardStyle === 'custom' ? 'cork' : settings.boardStyle,
+                      })
+                    }
+                    className="p-1.5 rounded-lg opacity-65 hover:opacity-100 hover:text-red-500"
+                    title="Remove custom wallpaper"
+                    aria-label="Remove custom wallpaper"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

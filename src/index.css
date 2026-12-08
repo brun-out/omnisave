@@ -43,6 +43,14 @@
   background-size: 28px 28px;
 }
 
+.pinboard-surface-grid-dark {
+  background-color: #111318;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
 /* Realistic paper grain */
 .sticky-paper {
   background-image: linear-gradient(

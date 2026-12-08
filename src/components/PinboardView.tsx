@@ -14,6 +14,7 @@ import {
   Folder as FolderIcon,
   LayoutGrid,
   Trash2,
+  PanelLeft,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -28,6 +29,8 @@ import { MarkdownContent } from '../utils/markdown';
 interface PinboardViewProps {
   items: ArchiveItem[];
   folders: Folder[];
+  selectedFolderId: string | 'all';
+  onOpenFolderDrawer: () => void;
   mergeLinks: ProjectMergeLink[];
   settings: AppSettings;
   onMoveItem: (id: string, x: number, y: number) => void;
@@ -105,6 +108,8 @@ const PIN_OFFSET_Y = 12;
 export const PinboardView: React.FC<PinboardViewProps> = ({
   items,
   folders,
+  selectedFolderId,
+  onOpenFolderDrawer,
   mergeLinks,
   settings,
   onMoveItem,
@@ -170,11 +175,23 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
     return Math.max(640, maxY);
   }, [pinnedItems]);
 
-  const boardSurfaceClass = isDark
+  const isTransparent = settings.boardStyle === 'transparent';
+  const isCustomImage = settings.boardStyle === 'custom' && !!settings.customBoardImage;
+
+  const boardSurfaceClass = isTransparent
+    ? 'bg-transparent'
+    : isCustomImage
+    ? ''
+    : settings.boardStyle === 'grid'
+    ? isDark
+      ? 'pinboard-surface-grid-dark'
+      : 'pinboard-surface-grid-light'
+    : isDark
     ? 'pinboard-surface-dark'
-    : settings.boardStyle === 'cork'
-    ? 'pinboard-surface-daylight'
-    : 'pinboard-surface-grid-light';
+    : 'pinboard-surface-daylight';
+
+  const activeFolder =
+    selectedFolderId !== 'all' ? folderMap.get(selectedFolderId) || null : null;
 
   const handlePointerDown = (e: React.PointerEvent, item: ArchiveItem) => {
     if ((e.target as HTMLElement).closest('button, a')) return;
@@ -218,43 +235,76 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
 
   return (
     <div className="flex flex-col">
-      {/* Pinboard Canvas Controls Bar */}
+      {/* Upper-Left Pinboard Controls Bar (Folders Drawer Trigger & Tidy Pinboard) */}
       <div
-        className={`px-4 py-2 flex items-center justify-between text-xs border-b ${
-          isDark
-            ? 'bg-zinc-950/60 border-zinc-800 text-zinc-400'
-            : 'bg-stone-100/80 border-stone-200 text-zinc-600'
+        className={`px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border-b ${
+          isTransparent
+            ? isDark
+              ? 'bg-zinc-950/60 border-zinc-800/70 text-zinc-300 backdrop-blur-sm'
+              : 'bg-white/60 border-stone-200/70 text-zinc-700 backdrop-blur-sm'
+            : isDark
+            ? 'bg-zinc-950/75 border-zinc-800 text-zinc-300'
+            : 'bg-stone-100/85 border-stone-200 text-zinc-700'
         }`}
       >
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <Move className="w-3.5 h-3.5" />
-            Drag pinned notes & photos freely on the board
-          </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={onOpenFolderDrawer}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold border transition whitespace-nowrap shrink-0 ${
+              isDark
+                ? 'bg-zinc-900 border-zinc-700 text-zinc-100 hover:bg-zinc-800'
+                : 'bg-white border-stone-300 text-zinc-800 hover:bg-stone-50'
+            }`}
+            title="Open Folders & Merge Projects Drawer"
+          >
+            <PanelLeft className="w-3.5 h-3.5" style={{ color: activeFolder?.color || settings.accentColor }} />
+            <span>{activeFolder ? `Folder: ${activeFolder.name}` : 'Folders'}</span>
+            <span className="font-mono tabular-nums opacity-65">({folders.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onAutoArrange}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium border transition whitespace-nowrap shrink-0 ${
+              isDark
+                ? 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'
+                : 'bg-white border-stone-300 text-zinc-700 hover:bg-stone-50'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Tidy Pinboard</span>
+          </button>
+
           {threadConnections.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-red-600 dark:text-red-400 font-medium font-mono tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-red-600 dark:text-red-400 font-medium font-mono tabular-nums ml-1">
               <span className="w-3 h-0.5 bg-red-600 inline-block rounded" />
               {threadConnections.length} red thread link{threadConnections.length === 1 ? '' : 's'}
             </span>
           )}
         </div>
-        <button
-          onClick={onAutoArrange}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-medium border transition whitespace-nowrap shrink-0 ${
-            isDark
-              ? 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'
-              : 'bg-white border-stone-300 text-zinc-700 hover:bg-stone-50'
-          }`}
-        >
-          <LayoutGrid className="w-3.5 h-3.5" /> Tidy Pinboard
-        </button>
+
+        <span className="hidden md:inline-flex items-center gap-1.5 opacity-65">
+          <Move className="w-3.5 h-3.5" />
+          Drag pinned notes &amp; photos freely
+        </span>
       </div>
 
       {/* Interactive Visual Pinboard */}
       <div
         ref={boardRef}
         className={`relative w-full overflow-x-auto overflow-y-hidden transition-colors ${boardSurfaceClass}`}
-        style={{ minHeight: `${boardHeight}px` }}
+        style={{
+          minHeight: `${boardHeight}px`,
+          ...(isCustomImage
+            ? {
+                backgroundImage: `url("${settings.customBoardImage}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+              }
+            : {}),
+        }}
       >
         <div
           className="relative min-w-[1060px] w-full"
@@ -612,7 +662,11 @@ export const PinboardView: React.FC<PinboardViewProps> = ({
       {/* Unpinned Archive Shelf (Always accessible) */}
       <section
         className={`border-t px-4 sm:px-6 py-5 ${
-          isDark
+          isTransparent
+            ? isDark
+              ? 'bg-zinc-950/80 border-zinc-800/80 text-zinc-100 backdrop-blur-md'
+              : 'bg-white/80 border-stone-200/80 text-zinc-900 backdrop-blur-md'
+            : isDark
             ? 'bg-zinc-950 border-zinc-800 text-zinc-100'
             : 'bg-white border-stone-200 text-zinc-900'
         }`}

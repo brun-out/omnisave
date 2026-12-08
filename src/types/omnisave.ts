@@ -89,7 +89,7 @@ export interface ProjectMergeLink {
 }
 
 export type ThemeMode = 'daylight' | 'dark';
-export type BoardStyle = 'cork' | 'grid';
+export type BoardStyle = 'cork' | 'grid' | 'transparent' | 'custom';
 
 export interface AccentPreset {
   id: string;
@@ -100,6 +100,7 @@ export interface AccentPreset {
 export interface AppSettings {
   themeMode: ThemeMode;
   boardStyle: BoardStyle;
+  customBoardImage?: string;
   accentColor: string;
   showRedThreads: boolean;
   autoOcrEnabled: boolean;
